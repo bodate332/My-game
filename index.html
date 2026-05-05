@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>极简躲避游戏 - Pixel Escape</title>
+    <style>
+        body { margin: 0; background: #111; overflow: hidden; font-family: 'Segoe UI', sans-serif; cursor: none; }
+        canvas { display: block; }
+        #overlay {
+            position: absolute; top: 20px; left: 20px; color: white;
+            pointer-events: none; text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        #msg {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: white; text-align: center; display: none;
+        }
+        .score-board { font-size: 24px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="overlay">
+        <div class="score-board">SCORE: <span id="score">0</span></div>
+    </div>
+
+    <div id="msg">
+        <h1 style="font-size: 48px;">游戏结束</h1>
+        <p>点击屏幕重新开始</p>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const msgEl = document.getElementById('msg');
+
+let score = 0;
+let gameActive = true;
+let enemies = [];
+let particles = [];
+const mouse = { x: 0, y: 0 };
+
+// 初始化画布
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// 监听鼠标
+window.addEventListener('mousemove', (e) => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+});
+
+// 敌人类
+class Enemy {
+    constructor() {
+        this.size = Math.random() * 20 + 10;
+        this.reset();
+    }
+    reset() {
+        // 从屏幕边缘生成
+        const side = Math.floor(Math.random() * 4);
+        if (side === 0) { // 上
+            this.x = Math.random() * canvas.width;
+            this.y = -this.size;
+        } else if (side === 1) { // 右
+            this.x = canvas.width + this.size;
+            this.y = Math.random() * canvas.height;
+        } else if (side === 2) { // 下
+            this.x = Math.random() * canvas.width;
+            this.y = canvas.height + this.size;
+        } else { // 左
+            this.x = -this.size;
+            this.y = Math.random() * canvas.height;
+        }
+        
+        // 计算向中心移动的速度
+        const angle = Math.atan2(canvas.height/2 - this.y, canvas.width/2 - this.x);
+        const speed = Math.random() * 3 + 2 + (score / 500); // 随分数增加速度
+        this.vx = Math.cos(angle) * speed;
+        this.vy = Math.sin(angle) * speed;
+    }
+    update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        
+        // 离开屏幕太远重置
+        if (this.x < -100 || this.x > canvas.width + 100 || 
+            this.y < -100 || this.y > canvas.height + 100) {
+            this.reset();
+        }
+
+        // 碰撞检测
+        const dx = this.x - mouse.x;
+        const dy = this.y - mouse.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        if (distance < this.size / 2 + 5) {
+            gameOver();
+        }
+    }
+    draw() {
+        ctx.fillStyle = '#ff4757';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#ff4757';
+        ctx.fillRect(this.x - this.size/2, this.y - this.size/2, this.size, this.size);
+        ctx.shadowBlur = 0;
+    }
+}
+
+function gameOver() {
+    gameActive = false;
+    msgEl.style.display = 'block';
+}
+
+function init() {
+    enemies = Array.from({ length: 15 }, () => new Enemy());
+    score = 0;
+    gameActive = true;
+    msgEl.style.display = 'none';
+    animate();
+}
+
+function animate() {
+    if (!gameActive) return;
+
+    // 半透明刷新背景，形成拖尾效果
+    ctx.fillStyle = 'rgba(17, 17, 17, 0.2)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // 画玩家
+    ctx.fillStyle = '#fff';
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = '#fff';
+    ctx.fillRect(mouse.x - 5, mouse.y - 5, 10, 10);
+    ctx.shadowBlur = 0;
+
+    // 更新和画敌人
+    enemies.forEach(enemy => {
+        enemy.update();
+        enemy.draw();
+    });
+
+    score++;
+    scoreEl.innerText = Math.floor(score / 10);
+    requestAnimationFrame(animate);
+}
+
+canvas.addEventListener('click', () => {
+    if (!gameActive) init();
+});
+
+// 启动游戏
+init();
+</script>
+</body>
+</html>
